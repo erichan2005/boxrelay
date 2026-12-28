@@ -1,6 +1,9 @@
+import sys
+
 import psycopg
 
 DATABASE_URL = "postgresql://boxrelay:boxrelay@127.0.0.1:5432/boxrelay"
+CRASH = "crash" in sys.argv
 
 
 def is_new(conn, event_id):
@@ -12,10 +15,13 @@ def is_new(conn, event_id):
 
 
 def handle(conn, event_id, pokemon):
-    if not is_new(conn, event_id):
-        return "duplicate event"
-    conn.execute("INSERT INTO box (pokemon) VALUES (%s) ON CONFLICT DO NOTHING", (pokemon,))
-    return "handled"
+    with conn.transaction():
+        if not is_new(conn, event_id):
+            return "duplicate event"
+        if CRASH and pokemon == "Eevee":
+            raise RuntimeError("simulated crash")
+        conn.execute("INSERT INTO box (pokemon) VALUES (%s)", (pokemon,))
+        return "handled"
 
 
 if __name__ == "__main__":
