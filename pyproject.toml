@@ -1,0 +1,37 @@
+[project]
+name = "boxrelay"
+version = "0.1.0"
+description = "Reliable, cost-controlled event and webhook delivery platform"
+readme = "README.md"
+authors = [
+    { name = "Eric Han", email = "erichan2005@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.12.7,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# E/F: basic errors, I: import order, B: likely bugs, UP: modern syntax, S: security smells
+select = ["E", "F", "I", "B", "UP", "S"]
+# S311 warns that `random` is not safe for passwords or keys. We only use it to
+# spread out retry times, which is not a security job.
+ignore = ["S311"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # asserts are the point of tests
