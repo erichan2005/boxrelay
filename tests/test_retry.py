@@ -7,5 +7,7 @@ def test_fourth_failure_waits_between_0_and_8_seconds():
 
 
 def test_cap():
-    cap = next_delay(20)
-    assert cap <= 300
+
+    for _ in range(1000):
+        delay = next_delay(20)
+        assert delay <= 300
