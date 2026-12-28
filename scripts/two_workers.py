@@ -19,8 +19,10 @@ if __name__ == "__main__":
     conn_a.execute("INSERT INTO events (event_id, body) VALUES ('evt-1', 'Pikachu moved')")
     conn_a.execute("INSERT INTO events (event_id, body) VALUES ('evt-2', 'Eevee moved')")
     conn_a.execute("INSERT INTO events (event_id, body) VALUES ('evt-3', 'Snorlax moved')")
-    with conn_a.transaction(), conn_b.transaction():
-        print("worker A claimed", claim(conn_a))
-        print("worker B claimed", claim(conn_b))
+    conn_a.execute("BEGIN")
+    print("worker A claimed", claim(conn_a))
     conn_a.close()
+    print("worker A crashed")
+    with conn_b.transaction():
+        print("worker B claimed", claim(conn_b))
     conn_b.close()

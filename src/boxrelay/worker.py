@@ -1,11 +1,12 @@
-import random
 import time
 
+import httpx
 import psycopg
 
 from boxrelay.retry import next_delay
 
 DATABASE_URL = "postgresql://boxrelay:boxrelay@127.0.0.1:5432/boxrelay"
+RECEIVER_URL = "http://127.0.0.1:9000/webhook"
 MAX_ATTEMPTS = 5
 
 
@@ -44,8 +45,13 @@ def show(conn, event_id):
     print(event_id, "| attempts:", attempts, "| status:", status, "| next try in", wait, "seconds")
 
 
-def deliver(body):
-    return random.random() < 0.5
+def deliver(event_id, body):
+    try:
+        response = httpx.post(RECEIVER_URL, json={"event_id": event_id, "body": body}, timeout=2)
+    except httpx.HTTPError:
+        return False
+    print("  ", event_id, "got status code", response.status_code)
+    return 200 <= response.status_code <= 299
 
 
 def record_success(conn, event_id):
@@ -53,15 +59,17 @@ def record_success(conn, event_id):
 
 
 def run_once(conn):
-    rows = conn.execute(
-        "SELECT event_id, body FROM events WHERE status = 'pending' AND next_attempt <= now()"
-    ).fetchall()
-    for event_id, body in rows:
-        if deliver(body):
-            record_success(conn, event_id)
-        else:
-            record_failure(conn, event_id)
-        show(conn, event_id)
+    with conn.transaction():
+        rows = conn.execute(
+            "SELECT event_id, body FROM events WHERE status = 'pending' "
+            "AND next_attempt <= now() FOR UPDATE SKIP LOCKED"
+        ).fetchall()
+        for event_id, body in rows:
+            if deliver(event_id, body):
+                record_success(conn, event_id)
+            else:
+                record_failure(conn, event_id)
+            show(conn, event_id)
 
 
 if __name__ == "__main__":
